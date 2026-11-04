@@ -27,8 +27,8 @@ function ProfileForm({ user }: { user: User }) {
   function save(e: React.FormEvent) {
     e.preventDefault();
     const g = Number(goal);
-    if (!name.trim()) return toast.error("Name can't be empty.");
-    if (!Number.isFinite(g) || g < 800 || g > 6000) return toast.error("Daily goal should be between 800 and 6000 kcal.");
+    if (!name.trim()) { toast.error("Name can't be empty."); return; }
+    if (!Number.isFinite(g) || g < 800 || g > 6000) { toast.error("Daily goal should be between 800 and 6000 kcal."); return; }
     saveUser({ ...user, name: name.trim(), goal: Math.round(g) });
     toast.success("Profile saved");
   }

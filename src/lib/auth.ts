@@ -13,7 +13,7 @@ export function saveUser(u: User) { localStorage.setItem(KEY, JSON.stringify(u))
 export async function signIn(email: string, _password: string): Promise<User> {
   await new Promise((r) => setTimeout(r, 900));
   const existing = getUser();
-  const user = existing?.email === email ? existing : { name: email.split("@")[0], email, goal: 2000 };
+  const user = existing?.email === email ? existing : { name: email.split("@")[0] ?? "friend", email, goal: 2000 };
   saveUser(user);
   return user;
 }

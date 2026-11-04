@@ -31,7 +31,7 @@ function Help() {
       <h1 className="font-display text-2xl font-bold">Help center</h1>
       <Accordion type="single" collapsible className="glass rounded-3xl px-6">
         {faqs.map(([q, a]) => (
-          <AccordionItem key={q} value={q}>
+          <AccordionItem key={q} value={q ?? ""}>
             <AccordionTrigger className="text-left">{q}</AccordionTrigger>
             <AccordionContent className="text-muted-foreground">{a}</AccordionContent>
           </AccordionItem>

@@ -40,7 +40,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
   );
 }
 
-export function Field({ icon, error, ...props }: React.InputHTMLAttributes<HTMLInputElement> & { icon: ReactNode; error?: string; right?: ReactNode }) {
+export function Field({ icon, error, ...props }: React.InputHTMLAttributes<HTMLInputElement> & { icon: ReactNode; error?: string | undefined; right?: ReactNode }) {
   const { right, ...rest } = props as typeof props & { right?: ReactNode };
   return (
     <div>

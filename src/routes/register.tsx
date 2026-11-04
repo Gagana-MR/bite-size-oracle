@@ -22,13 +22,13 @@ export const Route = createFileRoute("/register")({
 function Register() {
   const navigate = useNavigate();
   const [f, setF] = useState({ name: "", email: "", password: "", confirm: "" });
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [errors, setErrors] = useState<{ name?: string; email?: string; password?: string; confirm?: string }>({});
   const [loading, setLoading] = useState(false);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    const er: Record<string, string> = {};
+    const er: { name?: string; email?: string; password?: string; confirm?: string } = {};
     if (!f.name.trim()) er.name = "Name is required.";
     if (!isValidEmail(f.email)) er.email = "Enter a valid email address.";
     if (f.password.length < 6) er.password = "Password must be at least 6 characters.";

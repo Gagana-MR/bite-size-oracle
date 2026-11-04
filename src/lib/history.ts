@@ -1,6 +1,6 @@
 export type HistoryItem = {
   id: string; food: string; grams: number | null; calories: number | null;
-  confidence: number | null; date: string; image?: string;
+  confidence: number | null; date: string; image?: string | undefined;
 };
 const KEY = "nv_history";
 
