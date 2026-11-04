@@ -130,6 +130,7 @@
     background: linear-gradient(90deg, var(--primary), var(--secondary));
     -webkit-background-clip: text; background-clip: text; color: transparent;
   }
+  .bg-gradient-primary { background: linear-gradient(135deg, var(--primary), oklch(0.5 0.24 285)); }
   .bg-gradient-brand { background: linear-gradient(90deg, var(--primary), var(--secondary)); }
   .scan-line {
     background: var(--secondary);
