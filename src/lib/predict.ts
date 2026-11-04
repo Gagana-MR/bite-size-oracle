@@ -21,14 +21,14 @@ function num(v: unknown): number | null {
 
 /** Accepts common FastAPI response shapes and normalizes them. */
 export function normalizePrediction(data: Record<string, unknown>): Prediction {
-  const food = (data.food_name ?? data.food ?? data.label ?? data.name ?? data.class) as string | undefined;
+  const food = (data["food_name"] ?? data["food"] ?? data["label"] ?? data["name"] ?? data["class"]) as string | undefined;
   if (!food || typeof food !== "string") throw new Error("The server response did not include a food name.");
-  let confidence = num(data.confidence ?? data.score ?? data.probability);
+  let confidence = num(data["confidence"] ?? data["score"] ?? data["probability"]);
   if (confidence !== null && confidence <= 1) confidence = confidence * 100;
   return {
     food,
-    grams: num(data.portion_grams ?? data.portion_g ?? data.grams ?? data.portion ?? data.weight),
-    calories: num(data.calories ?? data.estimated_calories ?? data.kcal),
+    grams: num(data["portion_grams"] ?? data["portion_g"] ?? data["grams"] ?? data["portion"] ?? data["weight"]),
+    calories: num(data["calories"] ?? data["estimated_calories"] ?? data["kcal"]),
     confidence: confidence === null ? null : Math.round(confidence * 10) / 10,
   };
 }
@@ -44,7 +44,7 @@ export async function predictFood(file: File, signal?: AbortSignal): Promise<Pre
   form.append("file", file);
   let res: Response;
   try {
-    res = await fetch(`${getApiUrl()}/predict`, { method: "POST", body: form, signal });
+    res = await fetch(`${getApiUrl()}/predict`, { method: "POST", body: form, signal: signal ?? null });
   } catch (e) {
     if ((e as Error).name === "AbortError") throw e;
     throw new Error("Couldn't reach the analysis server. Check your connection and try again.");
@@ -56,7 +56,7 @@ export async function predictFood(file: File, signal?: AbortSignal): Promise<Pre
     /* non-JSON */
   }
   if (!res.ok) {
-    const detail = typeof body.detail === "string" ? body.detail : null;
+    const detail = typeof body["detail"] === "string" ? body["detail"] : null;
     if (res.status === 400 || res.status === 415 || res.status === 422)
       throw new Error(detail ?? "That image couldn't be processed. Try a clearer photo of food.");
     throw new Error(detail ?? `Analysis failed (error ${res.status}). Please try again.`);
