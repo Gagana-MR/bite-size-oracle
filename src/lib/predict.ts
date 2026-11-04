@@ -34,7 +34,7 @@ export function normalizePrediction(data: Record<string, unknown>): Prediction {
 }
 
 export function getApiUrl(): string {
-  const url = import.meta.env.VITE_API_URL as string | undefined;
+  const url = import.meta.env["VITE_API_URL"] as string | undefined;
   if (!url) throw new Error("The analysis server isn't configured (VITE_API_URL is missing).");
   return url.replace(/\/+$/, "");
 }
