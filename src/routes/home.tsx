@@ -194,10 +194,37 @@ function HomeContent({ name, goal }: { name: string; goal: number }) {
                 ))}
               </div>
               <p className="text-sm text-muted-foreground">That's about {Math.round((selected.calories / goal) * 100)}% of your daily {goal} kcal goal.</p>
+              <RecipeBlock name={selected.name} />
             </>
           )}
         </DialogContent>
       </Dialog>
+    </div>
+  );
+}
+
+function RecipeBlock({ name }: { name: string }) {
+  const recipe = getRecipe(name);
+  const [servings, setServings] = useState(recipe?.baseServings ?? 1);
+  if (!recipe) return null;
+  return (
+    <div className="space-y-3 border-t border-border pt-3">
+      <div className="flex items-center justify-between">
+        <h4 className="font-display font-bold">How to make it <span className="text-xs font-normal text-muted-foreground">· {recipe.time}</span></h4>
+        <div className="flex items-center gap-2" aria-label="Number of servings">
+          <button onClick={() => setServings((s) => Math.max(1, s - 1))} aria-label="Fewer servings" className="rounded-full bg-muted p-1 hover:bg-muted/70"><Minus className="h-4 w-4" /></button>
+          <span className="min-w-16 text-center text-sm font-semibold">{servings} serving{servings > 1 ? "s" : ""}</span>
+          <button onClick={() => setServings((s) => Math.min(20, s + 1))} aria-label="More servings" className="rounded-full bg-muted p-1 hover:bg-muted/70"><Plus className="h-4 w-4" /></button>
+        </div>
+      </div>
+      <ul className="grid gap-1 text-sm sm:grid-cols-2">
+        {recipe.ingredients.map((i) => (
+          <li key={i.item} className="flex justify-between rounded-lg bg-muted px-3 py-1.5"><span>{i.item}</span><span className="font-semibold">{scaleQty(i.qty, recipe.baseServings, servings)} {i.unit}</span></li>
+        ))}
+      </ul>
+      <ol className="list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
+        {recipe.steps.map((s) => <li key={s}>{s}</li>)}
+      </ol>
     </div>
   );
 }
