@@ -1,10 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle, Camera, Flame, Gauge, ImageUp, Lightbulb, Loader2, Scale, Search, X } from "lucide-react";
+import { AlertCircle, Camera, Flame, Gauge, ImageUp, Lightbulb, Loader2, Minus, Plus, Scale, Search, X } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AppShell } from "@/components/AppShell";
 import { predictFood, validateImage, type Prediction } from "@/lib/predict";
 import { CATEGORIES, FOODS, suggestionsFor, type Food } from "@/lib/foods";
+import { getRecipe, scaleQty } from "@/lib/recipes";
 import { addHistory, makeThumb, todayCalories } from "@/lib/history";
 
 export const Route = createFileRoute("/home")({
