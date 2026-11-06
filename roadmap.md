@@ -5,3 +5,4 @@
 - [ ] Verify real FastAPI photo upload and actual response fields
 - [ ] Display returned nutritional details without changing the design
 - [ ] Test upload, loading, results, and errors
+- [ ] Add separate phone-number registration with OTP authentication
