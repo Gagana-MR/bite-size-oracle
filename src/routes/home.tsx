@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, Camera, Flame, Gauge, ImageUp, Lightbulb, Loader2, Minus, Plus, Scale, Search, X } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AppShell } from "@/components/AppShell";
-import { predictFood, validateImage, type Prediction } from "@/lib/predict";
+import { predictFood, validateImage, type Prediction } from "@/lib/api";
 import { CATEGORIES, FOODS, suggestionsFor, type Food } from "@/lib/foods";
 import { getRecipe, scaleQty } from "@/lib/recipes";
 import { addHistory, makeThumb, todayCalories } from "@/lib/history";
@@ -41,6 +41,8 @@ function HomeContent({ name, goal }: { name: string; goal: number }) {
 
   async function handleFile(file: File | undefined) {
     if (!file) return;
+    abortRef.current?.abort();
+    setLoading(false);
     setResult(null);
     const invalid = validateImage(file);
     if (invalid) { setError(invalid); return; }
@@ -52,8 +54,11 @@ function HomeContent({ name, goal }: { name: string; goal: number }) {
     setLoading(true);
     try {
       const r = await predictFood(file, ctrl.signal);
+      if (ctrl.signal.aborted || abortRef.current !== ctrl) return;
       setResult(r);
-      addHistory({ ...r, image: await makeThumb(file) });
+      const image = await makeThumb(file);
+      if (ctrl.signal.aborted || abortRef.current !== ctrl) return;
+      addHistory({ ...r, image });
       setConsumed(todayCalories());
       setShowTips(true);
     } catch (e) {
@@ -127,6 +132,7 @@ function HomeContent({ name, goal }: { name: string; goal: number }) {
                   <Stat icon={<Flame className="h-5 w-5" />} label="Estimated calories" value={result.calories !== null ? `${Math.round(result.calories)} kcal` : "—"} highlight />
                   <Stat icon={<Scale className="h-5 w-5" />} label="Estimated portion" value={result.grams !== null ? `${Math.round(result.grams)} g` : "—"} />
                   <Stat icon={<Gauge className="h-5 w-5" />} label="Confidence" value={result.confidence !== null ? `${result.confidence}%` : "—"} />
+                  {result.details?.map((detail) => <Stat key={detail.label} icon={<Scale className="h-5 w-5" />} label={detail.label} value={detail.value} />)}
                   <button onClick={reset} className="text-sm font-semibold text-primary hover:underline">Scan another</button>
                 </div>
               )}

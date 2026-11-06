@@ -3,6 +3,7 @@ export type Prediction = {
   grams: number | null;
   calories: number | null;
   confidence: number | null; // 0–100
+  details?: { label: string; value: string }[];
 };
 
 export const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/webp"];
@@ -30,7 +31,20 @@ export function normalizePrediction(data: Record<string, unknown>): Prediction {
     grams: num(data["portion_grams"] ?? data["portion_g"] ?? data["grams"] ?? data["portion"] ?? data["weight"]),
     calories: num(data["calories"] ?? data["estimated_calories"] ?? data["kcal"]),
     confidence: confidence === null ? null : Math.round(confidence * 10) / 10,
+    details: responseDetails(data),
   };
+}
+
+const PRIMARY_FIELDS = new Set(["food_name", "food", "label", "name", "class", "portion_grams", "portion_g", "grams", "portion", "weight", "calories", "estimated_calories", "kcal", "confidence", "score", "probability"]);
+
+function responseDetails(data: Record<string, unknown>, prefix = ""): { label: string; value: string }[] {
+  return Object.entries(data).flatMap(([key, value]) => {
+    if ((!prefix && PRIMARY_FIELDS.has(key)) || value == null) return [];
+    const label = `${prefix}${key.replace(/_/g, " ")}`;
+    if (typeof value === "object" && !Array.isArray(value)) return responseDetails(value as Record<string, unknown>, `${label} · `);
+    if (typeof value === "string" || typeof value === "number") return [{ label, value: String(value) }];
+    return [];
+  });
 }
 
 export const DEFAULT_API_URL = "https://food-calorie-backend-jy7p.onrender.com";
@@ -41,14 +55,25 @@ export function getApiUrl(): string {
 }
 
 export async function predictFood(file: File, signal?: AbortSignal): Promise<Prediction> {
+  const invalid = validateImage(file);
+  if (invalid) throw new Error(invalid);
   const form = new FormData();
   form.append("file", file);
   let res: Response;
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  if (signal?.aborted) controller.abort();
+  signal?.addEventListener("abort", abort, { once: true });
+  const timeout = setTimeout(() => controller.abort(new Error("Analysis timed out. The food service may be waking up; please try again.")), 120_000);
   try {
-    res = await fetch(`${getApiUrl()}/predict`, { method: "POST", body: form, signal: signal ?? null });
+    res = await fetch(`${getApiUrl()}/predict`, { method: "POST", body: form, signal: controller.signal });
   } catch (e) {
+    if (!signal?.aborted && controller.signal.aborted) throw controller.signal.reason;
     if ((e as Error).name === "AbortError") throw e;
     throw new Error("Couldn't reach the analysis server. Check your connection and try again.");
+  } finally {
+    clearTimeout(timeout);
+    signal?.removeEventListener("abort", abort);
   }
   let body: Record<string, unknown> = {};
   try {
@@ -62,5 +87,6 @@ export async function predictFood(file: File, signal?: AbortSignal): Promise<Pre
       throw new Error(detail ?? "That image couldn't be processed. Try a clearer photo of food.");
     throw new Error(detail ?? `Analysis failed (error ${res.status}). Please try again.`);
   }
+  if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("The analysis server returned an unexpected response. Please try again.");
   return normalizePrediction(body);
 }
