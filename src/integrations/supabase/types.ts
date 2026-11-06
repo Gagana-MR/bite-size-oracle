@@ -14,7 +14,27 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      profiles: {
+        Row: {
+          avatar_url: string | null
+          goal: number
+          id: string
+          name: string
+        }
+        Insert: {
+          avatar_url?: string | null
+          goal?: number
+          id: string
+          name?: string
+        }
+        Update: {
+          avatar_url?: string | null
+          goal?: number
+          id?: string
+          name?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
