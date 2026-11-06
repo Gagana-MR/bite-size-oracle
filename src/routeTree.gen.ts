@@ -14,6 +14,7 @@ import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as HelpRouteImport } from './routes/help'
 import { Route as HistoryRouteImport } from './routes/history'
 import { Route as HomeRouteImport } from './routes/home'
+import { Route as PhoneLoginRouteImport } from './routes/phone-login'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as RegisterRouteImport } from './routes/register'
 
@@ -42,6 +43,11 @@ const HomeRoute = HomeRouteImport.update({
   path: '/home',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PhoneLoginRoute = PhoneLoginRouteImport.update({
+  id: '/phone-login',
+  path: '/phone-login',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProfileRoute = ProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
@@ -59,6 +65,7 @@ export interface FileRoutesByFullPath {
   '/help': typeof HelpRoute
   '/history': typeof HistoryRoute
   '/home': typeof HomeRoute
+  '/phone-login': typeof PhoneLoginRoute
   '/profile': typeof ProfileRoute
   '/register': typeof RegisterRoute
 }
@@ -68,6 +75,7 @@ export interface FileRoutesByTo {
   '/help': typeof HelpRoute
   '/history': typeof HistoryRoute
   '/home': typeof HomeRoute
+  '/phone-login': typeof PhoneLoginRoute
   '/profile': typeof ProfileRoute
   '/register': typeof RegisterRoute
 }
@@ -78,6 +86,7 @@ export interface FileRoutesById {
   '/help': typeof HelpRoute
   '/history': typeof HistoryRoute
   '/home': typeof HomeRoute
+  '/phone-login': typeof PhoneLoginRoute
   '/profile': typeof ProfileRoute
   '/register': typeof RegisterRoute
 }
@@ -89,6 +98,7 @@ export interface FileRouteTypes {
     | '/help'
     | '/history'
     | '/home'
+    | '/phone-login'
     | '/profile'
     | '/register'
   fileRoutesByTo: FileRoutesByTo
@@ -98,6 +108,7 @@ export interface FileRouteTypes {
     | '/help'
     | '/history'
     | '/home'
+    | '/phone-login'
     | '/profile'
     | '/register'
   id:
@@ -107,6 +118,7 @@ export interface FileRouteTypes {
     | '/help'
     | '/history'
     | '/home'
+    | '/phone-login'
     | '/profile'
     | '/register'
   fileRoutesById: FileRoutesById
@@ -117,6 +129,7 @@ export interface RootRouteChildren {
   HelpRoute: typeof HelpRoute
   HistoryRoute: typeof HistoryRoute
   HomeRoute: typeof HomeRoute
+  PhoneLoginRoute: typeof PhoneLoginRoute
   ProfileRoute: typeof ProfileRoute
   RegisterRoute: typeof RegisterRoute
 }
@@ -158,6 +171,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof HomeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/phone-login': {
+      id: '/phone-login'
+      path: '/phone-login'
+      fullPath: '/phone-login'
+      preLoaderRoute: typeof PhoneLoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/profile': {
       id: '/profile'
       path: '/profile'
@@ -181,6 +201,7 @@ const rootRouteChildren: RootRouteChildren = {
   HelpRoute: HelpRoute,
   HistoryRoute: HistoryRoute,
   HomeRoute: HomeRoute,
+  PhoneLoginRoute: PhoneLoginRoute,
   ProfileRoute: ProfileRoute,
   RegisterRoute: RegisterRoute,
 }
