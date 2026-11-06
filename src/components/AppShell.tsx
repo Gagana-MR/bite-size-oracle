@@ -1,5 +1,8 @@
-import { Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState, type ReactNode } from "react";
+import { Link, useNavigate, useHydrated } from "@tanstack/react-router";
+import { useState, type ReactNode } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
 import { History, Home, LifeBuoy, LogOut, Menu, ScanLine, User as UserIcon } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { getUser, signOut, type User } from "@/lib/auth";
@@ -13,15 +16,20 @@ const items = [
 
 export function AppShell({ title, children }: { title?: string; children: (user: User) => ReactNode }) {
   const navigate = useNavigate();
-  const [user, setUser] = useState<User | null>(null);
+  const queryClient = useQueryClient();
+  const hydrated = useHydrated();
+  const { data: user, isPending, error } = useQuery({ queryKey: ["current-user"], queryFn: getUser, enabled: hydrated });
   const [open, setOpen] = useState(false);
 
-  useEffect(() => {
-    const u = getUser();
-    if (!u) navigate({ to: "/" }); else setUser(u);
-  }, [navigate]);
+  if (!hydrated || isPending) return <div className="min-h-screen bg-hero" />;
+  if (!user) return <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-hero"><p>{error ? "Your account could not be loaded." : "Sign in to view your account."}</p><Button asChild><Link to="/">Sign in</Link></Button></div>;
 
-  if (!user) return <div className="min-h-screen bg-hero" />;
+  async function logout() {
+    try {
+      await queryClient.cancelQueries(); queryClient.clear();
+      await signOut(); await navigate({ to: "/", replace: true });
+    } catch { toast.error("Could not sign out. Please try again."); }
+  }
 
   return (
     <div className="min-h-screen bg-hero">
@@ -43,7 +51,7 @@ export function AppShell({ title, children }: { title?: string; children: (user:
                 </div>
                 <div className="min-w-0">
                   <p className="truncate font-semibold capitalize">{user.name}</p>
-                  <p className="truncate text-xs text-muted-foreground">{user.email}</p>
+                  <p className="truncate text-xs text-muted-foreground">{user.phone || user.email}</p>
                 </div>
               </div>
               <nav className="flex flex-col gap-1 px-2">
@@ -54,10 +62,10 @@ export function AppShell({ title, children }: { title?: string; children: (user:
                     <Icon className="h-5 w-5" /> {label}
                   </Link>
                 ))}
-                <button onClick={() => { signOut(); navigate({ to: "/" }); }}
+                <Button variant="ghost" onClick={logout}
                   className="mt-4 flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-destructive hover:bg-destructive/10">
                   <LogOut className="h-5 w-5" /> Log out
-                </button>
+                </Button>
               </nav>
             </SheetContent>
           </Sheet>

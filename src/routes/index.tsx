@@ -71,6 +71,7 @@ function Login() {
         Continue with Google
       </button>
       <p className="mt-6 text-center text-sm text-muted-foreground">New here? <Link to="/register" className="font-semibold text-primary hover:underline">Create Account</Link></p>
+      <p className="mt-3 text-center text-sm"><Link to="/phone-login" className="font-semibold text-primary hover:underline">Sign in with phone</Link></p>
     </AuthLayout>
   );
 }
