@@ -51,13 +51,13 @@ export function PhoneAuthForm({ registration = false }: { registration?: boolean
               setPhoto(file); setErrors((current) => ({ ...current, photo: "" })); setSubmitted(false);
             }} />
             <Button type="button" variant="outline" onClick={() => photoInput.current?.click()}><Camera />{photo ? "Change photo" : "Add profile photo"}</Button>
-            {errors.photo && <p role="alert" className="text-xs text-destructive">{errors.photo}</p>}
+            {errors["photo"] && <p role="alert" className="text-xs text-destructive">{errors["photo"]}</p>}
           </div>
-          <Field icon={<User className="h-4 w-4" />} aria-label="Name" placeholder="Name" autoComplete="name" maxLength={100} value={name} onChange={(e) => { setName(e.target.value); setSubmitted(false); }} error={errors.name} />
-          <Field icon={<CalendarDays className="h-4 w-4" />} aria-label="Age" type="number" inputMode="numeric" placeholder="Age" value={age} onChange={(e) => { setAge(e.target.value); setSubmitted(false); }} error={errors.age} />
+          <Field icon={<User className="h-4 w-4" />} aria-label="Name" placeholder="Name" autoComplete="name" maxLength={100} value={name} onChange={(e) => { setName(e.target.value); setSubmitted(false); }} error={errors["name"]} />
+          <Field icon={<CalendarDays className="h-4 w-4" />} aria-label="Age" type="number" inputMode="numeric" placeholder="Age" value={age} onChange={(e) => { setAge(e.target.value); setSubmitted(false); }} error={errors["age"]} />
         </>}
-        <Field icon={<Phone className="h-4 w-4" />} aria-label="Phone number" type="tel" autoComplete="tel" placeholder="Phone number with country code" value={phone} onChange={(e) => { setPhone(e.target.value); setSubmitted(false); }} error={errors.phone} />
-        <Field icon={<Lock className="h-4 w-4" />} aria-label="Password" type={showPassword ? "text" : "password"} autoComplete={registration ? "new-password" : "current-password"} placeholder="Password" value={password} onChange={(e) => { setPassword(e.target.value); setSubmitted(false); }} error={errors.password}
+        <Field icon={<Phone className="h-4 w-4" />} aria-label="Phone number" type="tel" autoComplete="tel" placeholder="Phone number with country code" value={phone} onChange={(e) => { setPhone(e.target.value); setSubmitted(false); }} error={errors["phone"]} />
+        <Field icon={<Lock className="h-4 w-4" />} aria-label="Password" type={showPassword ? "text" : "password"} autoComplete={registration ? "new-password" : "current-password"} placeholder="Password" value={password} onChange={(e) => { setPassword(e.target.value); setSubmitted(false); }} error={errors["password"]}
           right={<Button type="button" variant="ghost" size="icon" aria-label={showPassword ? "Hide password" : "Show password"} title={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword(!showPassword)}>{showPassword ? <EyeOff /> : <Eye />}</Button>} />
         <Button className="h-12 w-full rounded-xl bg-gradient-primary font-semibold text-primary-foreground hover:glow-primary">
           {registration ? "Create Account" : "Sign In"}
