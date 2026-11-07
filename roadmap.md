@@ -5,4 +5,4 @@
 - [ ] Verify real FastAPI photo upload and actual response fields
 - [ ] Display returned nutritional details without changing the design
 - [ ] Test upload, loading, results, and errors
-- [ ] Replace email and OTP pages with phone/password sign-in and name, age, phone, photo registration
+- [ ] Replace email and OTP pages with simple, frontend-only phone/password sign-in and name, age, phone, photo registration; do not connect these pages to the backend
