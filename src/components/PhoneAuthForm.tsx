@@ -1,70 +1,70 @@
-import { useEffect, useState } from "react";
-import { Link, useNavigate } from "@tanstack/react-router";
-import { KeyRound, Loader2, Phone, User } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { CalendarDays, Camera, Eye, EyeOff, Lock, Phone, User } from "lucide-react";
 import { Field } from "@/components/AuthLayout";
 import { Button } from "@/components/ui/button";
-import { normalizePhone, sendPhoneOtp, verifyPhoneOtp } from "@/lib/phone-auth";
+import { loginFormSchema, registerFormSchema } from "@/lib/account-form";
 
 export function PhoneAuthForm({ registration = false }: { registration?: boolean }) {
-  const navigate = useNavigate();
   const [name, setName] = useState("");
+  const [age, setAge] = useState("");
   const [phone, setPhone] = useState("");
-  const [code, setCode] = useState("");
-  const [sent, setSent] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | undefined>();
-  const [cooldown, setCooldown] = useState(0);
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [photo, setPhoto] = useState<File>();
+  const [preview, setPreview] = useState("");
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [submitted, setSubmitted] = useState(false);
+  const photoInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (cooldown <= 0) return;
-    const timer = setTimeout(() => setCooldown((remaining) => remaining - 1), 1000);
-    return () => clearTimeout(timer);
-  }, [cooldown]);
+    if (!photo) { setPreview(""); return; }
+    const url = URL.createObjectURL(photo);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [photo]);
 
-  async function send() {
-    if (registration && !name.trim()) { setError("Enter your full name."); return; }
-    const normalized = normalizePhone(phone);
-    if (!normalized) { setError("Include your country code, such as +91, before your phone number."); return; }
-    setLoading(true); setError(undefined);
-    try {
-      await sendPhoneOtp(normalized, registration ? name.trim() : undefined);
-      setPhone(normalized); setSent(true); setCooldown(60);
-    } catch (e) {
-      const message = e instanceof Error ? e.message : "Could not send your code. Please try again.";
-      setError(/phone.*disabled|unsupported.*phone|sms.*provider/i.test(message) ? "Phone verification is not available yet. Please try again once SMS service is enabled." : message);
-    } finally { setLoading(false); }
-  }
-
-  async function submit(e: React.FormEvent) {
+  function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!sent) { await send(); return; }
-    setLoading(true); setError(undefined);
-    try {
-      await verifyPhoneOtp(phone, code);
-      await navigate({ to: "/home" });
-    } catch (e) { setError(e instanceof Error ? e.message : "Verification failed. Please try again."); }
-    finally { setLoading(false); }
+    const result = (registration ? registerFormSchema : loginFormSchema).safeParse({ name, age, phone, password });
+    const nextErrors: Record<string, string> = {};
+    if (!result.success) for (const issue of result.error.issues) nextErrors[String(issue.path[0])] = issue.message;
+    setErrors(nextErrors);
+    setSubmitted(result.success);
   }
 
   return (
     <>
-      <h2 className="text-center font-display text-3xl font-bold">{sent ? "Verify your phone" : registration ? "Create Account" : "Phone sign in"}</h2>
-      <p className="mt-2 text-center text-sm text-muted-foreground">{sent ? `Enter the code sent to ${phone}.` : "Use your phone number to receive a verification code."}</p>
+      <h2 className="text-center font-display text-3xl font-bold">{registration ? "Create Account" : "Welcome Back"}</h2>
+      <p className="mt-2 text-center text-sm text-muted-foreground">{registration ? "Your nutrition journey starts here." : "Sign in with your phone number."}</p>
       <form onSubmit={submit} className="mt-8 space-y-4" noValidate>
-        {!sent && registration && <Field icon={<User className="h-4 w-4" />} aria-label="Full name" placeholder="Full name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} disabled={loading} />}
-        {!sent && <Field icon={<Phone className="h-4 w-4" />} aria-label="Phone number" type="tel" autoComplete="tel" placeholder="Phone number with country code" value={phone} onChange={(e) => setPhone(e.target.value)} disabled={loading} />}
-        {sent && <Field icon={<KeyRound className="h-4 w-4" />} aria-label="Verification code" inputMode="numeric" autoComplete="one-time-code" maxLength={8} placeholder="SMS verification code" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} disabled={loading} />}
-        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        <Button disabled={loading} className="h-12 w-full rounded-xl bg-gradient-primary font-semibold text-primary-foreground hover:glow-primary">
-          {loading && <Loader2 className="h-4 w-4 animate-spin" />}{loading ? "Please wait…" : sent ? "Verify and continue" : "Send verification code"}
+        {registration && <>
+          <div className="flex flex-col items-center gap-2">
+            {preview && <img src={preview} alt="Selected profile photo" className="h-20 w-20 rounded-full object-cover" />}
+            <input ref={photoInput} type="file" accept="image/jpeg,image/png,image/webp" aria-label="Profile photo" className="hidden" onChange={(event) => {
+              const file = event.target.files?.[0];
+              if (!file) return;
+              if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) {
+                setErrors((current) => ({ ...current, photo: "Choose a JPG, PNG, or WebP photo under 5 MB." }));
+                event.target.value = ""; return;
+              }
+              setPhoto(file); setErrors((current) => ({ ...current, photo: "" })); setSubmitted(false);
+            }} />
+            <Button type="button" variant="outline" onClick={() => photoInput.current?.click()}><Camera />{photo ? "Change photo" : "Add profile photo"}</Button>
+            {errors["photo"] && <p role="alert" className="text-xs text-destructive">{errors["photo"]}</p>}
+          </div>
+          <Field icon={<User className="h-4 w-4" />} aria-label="Name" placeholder="Name" autoComplete="name" maxLength={100} value={name} onChange={(e) => { setName(e.target.value); setSubmitted(false); }} error={errors["name"]} />
+          <Field icon={<CalendarDays className="h-4 w-4" />} aria-label="Age" type="number" inputMode="numeric" placeholder="Age" value={age} onChange={(e) => { setAge(e.target.value); setSubmitted(false); }} error={errors["age"]} />
+        </>}
+        <Field icon={<Phone className="h-4 w-4" />} aria-label="Phone number" type="tel" autoComplete="tel" placeholder="Phone number with country code" value={phone} onChange={(e) => { setPhone(e.target.value); setSubmitted(false); }} error={errors["phone"]} />
+        <Field icon={<Lock className="h-4 w-4" />} aria-label="Password" type={showPassword ? "text" : "password"} autoComplete={registration ? "new-password" : "current-password"} placeholder="Password" value={password} onChange={(e) => { setPassword(e.target.value); setSubmitted(false); }} error={errors["password"]}
+          right={<Button type="button" variant="ghost" size="icon" aria-label={showPassword ? "Hide password" : "Show password"} title={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword(!showPassword)}>{showPassword ? <EyeOff /> : <Eye />}</Button>} />
+        <Button className="h-12 w-full rounded-xl bg-gradient-primary font-semibold text-primary-foreground hover:glow-primary">
+          {registration ? "Create Account" : "Sign In"}
         </Button>
-        {sent && <div className="flex flex-wrap justify-between gap-2">
-          <Button type="button" variant="link" disabled={loading || cooldown > 0} onClick={send}>{cooldown > 0 ? `Resend in ${cooldown}s` : "Resend code"}</Button>
-          <Button type="button" variant="link" disabled={loading} onClick={() => { setSent(false); setCode(""); setError(undefined); }}>Change number</Button>
-        </div>}
+        {submitted && <p role="status" className="text-center text-sm text-muted-foreground">{registration ? "Preview only — no account was created or details saved." : "Preview only — sign-in is not connected."}</p>}
       </form>
-      <p className="mt-6 text-center text-sm text-muted-foreground">{registration ? "Already have an account?" : "New here?"} <Link to={registration ? "/phone-login" : "/register"} className="font-semibold text-primary hover:underline">{registration ? "Sign in with phone" : "Create Account"}</Link></p>
-      <p className="mt-3 text-center text-sm"><Link to="/" className="font-semibold text-primary hover:underline">Email sign in</Link></p>
+      <p className="mt-6 text-center text-sm text-muted-foreground">{registration ? "Already have an account?" : "New here?"} <Link to={registration ? "/" : "/register"} className="font-semibold text-primary hover:underline">{registration ? "Sign In" : "Create Account"}</Link></p>
     </>
   );
 }

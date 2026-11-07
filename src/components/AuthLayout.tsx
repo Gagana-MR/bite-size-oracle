@@ -46,7 +46,7 @@ export function Field({ icon, error, ...props }: React.InputHTMLAttributes<HTMLI
     <div>
       <div className={`flex items-center gap-2 rounded-xl border bg-input/40 px-3 transition-all focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/30 ${error ? "border-destructive" : "border-border"}`}>
         <span className="text-muted-foreground">{icon}</span>
-        <input {...rest} className="h-12 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
+        <input {...rest} className="h-12 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
         {right}
       </div>
       {error && <p className="mt-1 text-xs text-destructive">{error}</p>}
