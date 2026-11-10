@@ -7,3 +7,4 @@
 - [ ] Test upload, loading, results, and errors
 - [x] Replace email and OTP pages with simple, frontend-only phone/password sign-in and name, age, phone, photo registration; do not connect these pages to the backend
 - [x] Remove the registration page
+- [x] Remove the login page; app opens on Home
