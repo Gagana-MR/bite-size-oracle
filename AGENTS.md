@@ -10,5 +10,5 @@
 <!-- LOVABLE:END -->
 
 - Food recognition calls the external FastAPI server directly from `src/lib/api.ts`; extra scalar response details are displayed without synthesizing nutrition values.
-- Account identity uses Lovable Cloud Auth, and user-facing profile fields live in owner-scoped `public.profiles`; browser storage is not an authentication source.
-- The sign-in page uses `PhoneAuthForm` with client-only validation; it does not call Auth, save credentials, or grant access to protected account data. There is no registration page.
+- There is no sign-in: profile name and calorie goal are on-device display data in `src/lib/profile.ts`, never used for access control.
+- `/` redirects to `/home`; app pages use `AppShell` without an auth gate.

@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
-import { saveUser, type User } from "@/lib/auth";
+import { saveProfile, type Profile } from "@/lib/profile";
 import { getHistory } from "@/lib/history";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -20,7 +20,7 @@ export const Route = createFileRoute("/profile")({
   component: () => <AppShell title="Profile">{(u) => <ProfileForm user={u} />}</AppShell>,
 });
 
-function ProfileForm({ user }: { user: User }) {
+function ProfileForm({ user }: { user: Profile }) {
   const queryClient = useQueryClient();
   const [name, setName] = useState(user.name);
   const [goal, setGoal] = useState(String(user.goal));
@@ -32,8 +32,8 @@ function ProfileForm({ user }: { user: User }) {
     if (!name.trim()) { toast.error("Name can't be empty."); return; }
     if (!Number.isFinite(g) || g < 800 || g > 6000) { toast.error("Daily goal should be between 800 and 6000 kcal."); return; }
     try {
-      await saveUser({ ...user, name: name.trim(), goal: Math.round(g) });
-      await queryClient.invalidateQueries({ queryKey: ["current-user"] });
+      saveProfile({ name: name.trim(), goal: Math.round(g) });
+      await queryClient.invalidateQueries({ queryKey: ["profile"] });
       toast.success("Profile saved");
     } catch { toast.error("Could not save your profile. Please try again."); }
   }
@@ -44,15 +44,12 @@ function ProfileForm({ user }: { user: User }) {
         <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-brand font-display text-2xl font-bold text-secondary-foreground">{name[0]?.toUpperCase()}</div>
         <div>
           <h1 className="font-display text-2xl font-bold capitalize">{name}</h1>
-          <p className="text-sm text-muted-foreground">{user.phone || user.email} · {scans} scans</p>
+          <p className="text-sm text-muted-foreground">{scans} scans</p>
         </div>
       </div>
       <form onSubmit={save} className="glass space-y-4 rounded-3xl p-6">
         <label className="block text-sm font-medium">Name
           <input value={name} onChange={(e) => setName(e.target.value)} className="mt-1 h-11 w-full rounded-xl border border-border bg-input/40 px-3 outline-none focus:border-primary" />
-        </label>
-        <label className="block text-sm font-medium">{user.phone ? "Phone number" : "Email"}
-          <input value={user.phone || user.email} disabled className="mt-1 h-11 w-full rounded-xl border border-border bg-muted px-3 text-muted-foreground" />
         </label>
         <label className="block text-sm font-medium">Daily calorie goal (kcal)
           <input type="number" value={goal} onChange={(e) => setGoal(e.target.value)} className="mt-1 h-11 w-full rounded-xl border border-border bg-input/40 px-3 outline-none focus:border-primary" />
