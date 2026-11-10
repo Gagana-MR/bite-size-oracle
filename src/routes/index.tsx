@@ -8,7 +8,7 @@ import { getProfile, saveProfile } from "@/lib/profile";
 
 export const Route = createFileRoute("/")({
   validateSearch: (search: Record<string, unknown>): { registered?: boolean } =>
-    search.registered === true || search.registered === "true" ? { registered: true } : {},
+    search["registered"] === true || search["registered"] === "true" ? { registered: true } : {},
   head: () => ({
     meta: [
       { title: "Login — Plate Scout" },

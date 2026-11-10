@@ -1,9 +1,10 @@
-import { Link, useHydrated } from "@tanstack/react-router";
-import { useState, type ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { History, Home, LifeBuoy, Menu, ScanLine, User as UserIcon } from "lucide-react";
+import { Link, useHydrated, useNavigate } from "@tanstack/react-router";
+import { useEffect, useState, type ReactNode } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { History, Home, LifeBuoy, LogOut, Menu, ScanLine, User as UserIcon } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { getProfile, type Profile } from "@/lib/profile";
+import { getDemoSession, logoutDemo } from "@/lib/demo-auth";
 
 const items = [
   { to: "/home", label: "Home", icon: Home },
@@ -16,8 +17,19 @@ export function AppShell({ title, children }: { title?: string; children: (user:
   const hydrated = useHydrated();
   const { data: user } = useQuery({ queryKey: ["profile"], queryFn: getProfile, enabled: hydrated });
   const [open, setOpen] = useState(false);
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const signedIn = hydrated && !!getDemoSession();
 
-  if (!hydrated || !user) return <div className="min-h-screen bg-hero" />;
+  // Demo-only gate: send visitors without a browser demo session to the login page.
+  useEffect(() => { if (hydrated && !getDemoSession()) void navigate({ to: "/", replace: true }); }, [hydrated, navigate]);
+
+  function logout() {
+    logoutDemo(); queryClient.clear();
+    void navigate({ to: "/", replace: true });
+  }
+
+  if (!hydrated || !signedIn || !user) return <div className="min-h-screen bg-hero" />;
 
   return (
     <div className="min-h-screen bg-hero">
