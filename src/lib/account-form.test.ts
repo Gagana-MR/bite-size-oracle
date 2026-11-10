@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { loginFormSchema, registerFormSchema } from "./account-form";
+import { loginFormSchema } from "./account-form";
 
 describe("Phone account forms", () => {
   it("accepts phone and password without email or OTP", () => {
@@ -10,11 +10,5 @@ describe("Phone account forms", () => {
   });
   it("requires a password", () => {
     expect(loginFormSchema.safeParse({ phone: "+919876543210", password: "" }).success).toBe(false);
-  });
-  it("collects name and age in registration", () => {
-    const data = { name: "Alex", age: "21", phone: "+919876543210", password: "example-pass" };
-    expect(registerFormSchema.parse(data).age).toBe(21);
-    expect(registerFormSchema.safeParse({ ...data, name: "" }).success).toBe(false);
-    expect(registerFormSchema.safeParse({ ...data, age: "" }).success).toBe(false);
   });
 });

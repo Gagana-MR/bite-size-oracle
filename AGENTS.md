@@ -11,4 +11,4 @@
 
 - Food recognition calls the external FastAPI server directly from `src/lib/api.ts`; extra scalar response details are displayed without synthesizing nutrition values.
 - Account identity uses Lovable Cloud Auth, and user-facing profile fields live in owner-scoped `public.profiles`; browser storage is not an authentication source.
-- Login and registration share `PhoneAuthForm` with client-only validation and temporary photo previews; they do not call Auth, save credentials, or grant access to protected account data.
+- The sign-in page uses `PhoneAuthForm` with client-only validation; it does not call Auth, save credentials, or grant access to protected account data. There is no registration page.
