@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { normalizePrediction, validateImage, predictFood, getApiUrl } from "./api";
 
-afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
+afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.useRealTimers(); });
 
 describe("predict", () => {
   it("converts 0-1 confidence to percent", () => {
@@ -34,9 +34,23 @@ describe("predict", () => {
   it("preserves additional response values without inventing nutrition", () => {
     expect(normalizePrediction({ food_name: "Pizza", nutrients: { protein_g: 12 } }).details).toEqual([{ label: "nutrients · protein g", value: "12" }]);
   });
-  it("surfaces backend errors", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ detail: "AI temporarily unavailable" }), { status: 503 })));
-    await expect(predictFood(new File(["image"], "food.jpg", { type: "image/jpeg" }))).rejects.toThrow("AI temporarily unavailable");
+  it.each([429, 503])("shows the backend error and retry guidance for temporary %i responses", async (status) => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ detail: "AI temporarily unavailable" }), { status })));
+    await expect(predictFood(new File(["image"], "food.jpg", { type: "image/jpeg" }))).rejects.toThrow("AI temporarily unavailable Please wait a moment and try again.");
+  });
+  it("waits 180 seconds before timing out", async () => {
+    vi.useFakeTimers();
+    let requestSignal: AbortSignal | null = null;
+    vi.stubGlobal("fetch", vi.fn((_url: string, init: RequestInit) => new Promise((_resolve, reject) => {
+      requestSignal = init.signal as AbortSignal;
+      requestSignal.addEventListener("abort", () => reject(requestSignal.reason), { once: true });
+    })));
+    const prediction = predictFood(new File(["image"], "food.jpg", { type: "image/jpeg" }));
+    const rejection = expect(prediction).rejects.toThrow("Analysis timed out after 180 seconds");
+    await vi.advanceTimersByTimeAsync(179_999);
+    expect(requestSignal?.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    await rejection;
   });
   it("rejects invalid uploads before contacting the backend", async () => {
     const fetcher = vi.fn(); vi.stubGlobal("fetch", fetcher);
