@@ -3,6 +3,9 @@ export type Prediction = {
   grams: number | null;
   calories: number | null;
   confidence: number | null; // 0–100
+  caloriesPer100g?: number | null;
+  servingSize?: string | null;
+  message?: string | null;
   details?: { label: string; value: string }[];
 };
 
@@ -22,20 +25,27 @@ function num(v: unknown): number | null {
 
 /** Accepts common FastAPI response shapes and normalizes them. */
 export function normalizePrediction(data: Record<string, unknown>): Prediction {
+  if (data["success"] === false) {
+    const msg = typeof data["message"] === "string" && data["message"] ? data["message"] : null;
+    throw new Error(msg ?? "The AI couldn't analyze this image. Try a clearer photo of food.");
+  }
   const food = (data["food_name"] ?? data["food"] ?? data["label"] ?? data["name"] ?? data["class"]) as string | undefined;
   if (!food || typeof food !== "string") throw new Error("The server response did not include a food name.");
   let confidence = num(data["confidence"] ?? data["score"] ?? data["probability"]);
   if (confidence !== null && confidence <= 1) confidence = confidence * 100;
   return {
     food,
-    grams: num(data["portion_grams"] ?? data["portion_g"] ?? data["grams"] ?? data["portion"] ?? data["weight"]),
+    grams: num(data["estimated_grams"] ?? data["portion_grams"] ?? data["portion_g"] ?? data["grams"] ?? data["portion"] ?? data["weight"]),
     calories: num(data["calories"] ?? data["estimated_calories"] ?? data["kcal"]),
     confidence: confidence === null ? null : Math.round(confidence * 10) / 10,
+    caloriesPer100g: num(data["calories_per_100g"]),
+    servingSize: typeof data["serving_size"] === "string" && data["serving_size"] ? data["serving_size"] : num(data["serving_size"]) !== null ? String(data["serving_size"]) : null,
+    message: typeof data["message"] === "string" ? data["message"] : null,
     details: responseDetails(data),
   };
 }
 
-const PRIMARY_FIELDS = new Set(["food_name", "food", "label", "name", "class", "portion_grams", "portion_g", "grams", "portion", "weight", "calories", "estimated_calories", "kcal", "confidence", "score", "probability"]);
+const PRIMARY_FIELDS = new Set(["success", "message", "estimated_grams", "calories_per_100g", "serving_size", "food_name", "food", "label", "name", "class", "portion_grams", "portion_g", "grams", "portion", "weight", "calories", "estimated_calories", "kcal", "confidence", "score", "probability"]);
 
 function responseDetails(data: Record<string, unknown>, prefix = ""): { label: string; value: string }[] {
   return Object.entries(data).flatMap(([key, value]) => {
@@ -48,6 +58,15 @@ function responseDetails(data: Record<string, unknown>, prefix = ""): { label: s
 }
 
 export const DEFAULT_API_URL = "https://food-calorie-backend-jy7p.onrender.com";
+
+/** Fire-and-forget ping so a sleeping Render server starts waking up early. Never blocks or fails analysis. */
+export function warmUpServer(): void {
+  try { void fetch(`${getApiUrl()}/health`, { method: "GET" }).catch(() => undefined); } catch { /* ignore */ }
+}
+
+export const TIMEOUT_MESSAGE = "The AI service is taking longer than expected. Please try again.";
+export const OFFLINE_MESSAGE = "Unable to connect to the food analysis server. Please try again shortly.";
+export const BUSY_MESSAGE = "The AI service is temporarily busy. Please try again in a moment.";
 
 export function getApiUrl(): string {
   const url = (import.meta.env["VITE_API_URL"] as string | undefined) || DEFAULT_API_URL;
@@ -64,13 +83,13 @@ export async function predictFood(file: File, signal?: AbortSignal): Promise<Pre
   const abort = () => controller.abort();
   if (signal?.aborted) controller.abort();
   signal?.addEventListener("abort", abort, { once: true });
-  const timeout = setTimeout(() => controller.abort(new Error("Analysis timed out after 180 seconds. The food service may still be processing; please try again.")), 180_000);
+  const timeout = setTimeout(() => controller.abort(new Error(TIMEOUT_MESSAGE)), 180_000);
   try {
     res = await fetch(`${getApiUrl()}/predict`, { method: "POST", body: form, signal: controller.signal });
   } catch (e) {
     if (!signal?.aborted && controller.signal.aborted) throw controller.signal.reason;
     if ((e as Error).name === "AbortError") throw e;
-    throw new Error("Couldn't reach the analysis server. Check your connection and try again.");
+    throw new Error(OFFLINE_MESSAGE);
   } finally {
     clearTimeout(timeout);
     signal?.removeEventListener("abort", abort);
@@ -82,13 +101,16 @@ export async function predictFood(file: File, signal?: AbortSignal): Promise<Pre
     /* non-JSON */
   }
   if (!res.ok) {
-    const detail = typeof body["detail"] === "string" ? body["detail"] : null;
+    const rawDetail = body["detail"] ?? body["message"] ?? body["error"];
+    const detail = typeof rawDetail === "string" && rawDetail.length < 300 ? rawDetail : null;
     if (res.status === 400 || res.status === 415 || res.status === 422)
       throw new Error(detail ?? "That image couldn't be processed. Try a clearer photo of food.");
     if (res.status === 429 || res.status === 503)
-      throw new Error(`${detail ?? `The AI service is temporarily unavailable (error ${res.status}).`} Please wait a moment and try again.`);
+      throw new Error(detail ? `${BUSY_MESSAGE} (${detail})` : BUSY_MESSAGE);
+    if (res.status === 502 || res.status === 504)
+      throw new Error(OFFLINE_MESSAGE);
     throw new Error(detail ?? `Analysis failed (error ${res.status}). Please try again.`);
   }
-  if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("The analysis server returned an unexpected response. Please try again.");
+  if (!body || typeof body !== "object" || Array.isArray(body) || !Object.keys(body).length) throw new Error("The analysis server returned an empty response. Please try again.");
   return normalizePrediction(body);
 }

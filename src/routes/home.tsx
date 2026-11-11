@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, Camera, Flame, Gauge, ImageUp, Lightbulb, Loader2, Minus, Plus, Scale, Search, X } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AppShell } from "@/components/AppShell";
-import { predictFood, validateImage, type Prediction } from "@/lib/api";
+import { predictFood, validateImage, warmUpServer, type Prediction } from "@/lib/api";
 import { CATEGORIES, FOODS, suggestionsFor, type Food } from "@/lib/foods";
 import { getRecipe, scaleQty } from "@/lib/recipes";
 import { addHistory, makeThumb, todayCalories } from "@/lib/history";
@@ -26,6 +26,7 @@ function HomeContent({ name, goal }: { name: string; goal: number }) {
   const cameraRef = useRef<HTMLInputElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const loadingRef = useRef(false);
   const [preview, setPreview] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -36,11 +37,11 @@ function HomeContent({ name, goal }: { name: string; goal: number }) {
   const [selected, setSelected] = useState<Food | null>(null);
   const [showTips, setShowTips] = useState(true);
 
-  useEffect(() => setConsumed(todayCalories()), []);
+  useEffect(() => { setConsumed(todayCalories()); warmUpServer(); }, []);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
 
   async function handleFile(file: File | undefined) {
-    if (!file) return;
+    if (!file || loadingRef.current) return;
     abortRef.current?.abort();
     setLoading(false);
     setResult(null);
@@ -51,7 +52,7 @@ function HomeContent({ name, goal }: { name: string; goal: number }) {
     abortRef.current?.abort();
     const ctrl = new AbortController();
     abortRef.current = ctrl;
-    setLoading(true);
+    setLoading(true); loadingRef.current = true;
     try {
       const r = await predictFood(file, ctrl.signal);
       if (ctrl.signal.aborted || abortRef.current !== ctrl) return;
@@ -64,13 +65,13 @@ function HomeContent({ name, goal }: { name: string; goal: number }) {
     } catch (e) {
       if ((e as Error).name !== "AbortError") setError((e as Error).message);
     } finally {
-      if (abortRef.current === ctrl) setLoading(false);
+      if (abortRef.current === ctrl) { setLoading(false); loadingRef.current = false; }
     }
   }
 
   function reset() {
     abortRef.current?.abort();
-    setPreview(null); setResult(null); setError(null); setLoading(false);
+    setPreview(null); setResult(null); setError(null); setLoading(false); loadingRef.current = false;
     if (cameraRef.current) cameraRef.current.value = "";
     if (fileRef.current) fileRef.current.value = "";
   }
@@ -116,13 +117,7 @@ function HomeContent({ name, goal }: { name: string; goal: number }) {
               <button onClick={reset} aria-label="Remove image" className="absolute right-3 top-3 rounded-full bg-background/80 p-2 hover:bg-background"><X className="h-4 w-4" /></button>
             </div>
             <div className="flex flex-col justify-center">
-              {loading && (
-                <div className="flex flex-col items-center gap-3 text-center" role="status">
-                  <Loader2 className="h-10 w-10 animate-spin text-primary" />
-                  <p className="font-semibold">Analyzing your food…</p>
-                  <p className="text-sm text-muted-foreground">Identifying the dish and estimating calories.</p>
-                </div>
-              )}
+              {loading && <LoadingStatus />}
               {result && !loading && (
                 <div className="space-y-4 animate-in fade-in duration-500">
                   <div>
@@ -131,6 +126,8 @@ function HomeContent({ name, goal }: { name: string; goal: number }) {
                   </div>
                   <Stat icon={<Flame className="h-5 w-5" />} label="Estimated calories" value={result.calories !== null ? `${Math.round(result.calories)} kcal` : "—"} highlight />
                   <Stat icon={<Scale className="h-5 w-5" />} label="Estimated portion" value={result.grams !== null ? `${Math.round(result.grams)} g` : "—"} />
+                  {result.caloriesPer100g != null && <Stat icon={<Flame className="h-5 w-5" />} label="Calories per 100 g" value={`${Math.round(result.caloriesPer100g)} kcal`} />}
+                  {result.servingSize && <Stat icon={<Scale className="h-5 w-5" />} label="Serving size" value={result.servingSize} />}
                   <Stat icon={<Gauge className="h-5 w-5" />} label="Confidence" value={result.confidence !== null ? `${result.confidence}%` : "—"} />
                   {result.details?.map((detail) => <Stat key={detail.label} icon={<Scale className="h-5 w-5" />} label={detail.label} value={detail.value} />)}
                   <button onClick={reset} className="text-sm font-semibold text-primary hover:underline">Scan another</button>
@@ -232,6 +229,31 @@ function RecipeBlock({ name }: { name: string }) {
       <ol className="list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
         {recipe.steps.map((s) => <li key={s}>{s}</li>)}
       </ol>
+    </div>
+  );
+}
+
+const LOADING_STEPS = [
+  { after: 0, text: "Connecting to food analysis server..." },
+  { after: 8, text: "Waking up the AI service. Please wait..." },
+  { after: 30, text: "AI is identifying your food..." },
+  { after: 70, text: "Calculating estimated calories..." },
+];
+
+function LoadingStatus() {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    const started = Date.now();
+    const id = setInterval(() => setSeconds(Math.floor((Date.now() - started) / 1000)), 1000);
+    return () => clearInterval(id);
+  }, []);
+  const step = [...LOADING_STEPS].reverse().find((s) => seconds >= s.after) ?? LOADING_STEPS[0]!;
+  return (
+    <div className="flex flex-col items-center gap-3 text-center" role="status" aria-live="polite">
+      <Loader2 className="h-10 w-10 animate-spin text-primary" />
+      <p key={step.text} className="font-semibold animate-in fade-in duration-500">{step.text}</p>
+      <p className="text-sm text-muted-foreground">This can take up to 3 minutes when the server is waking up. Please keep this page open.</p>
+      <p className="text-xs text-muted-foreground">Waiting {seconds}s</p>
     </div>
   );
 }

@@ -6,7 +6,7 @@ afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.useRealTimers();
 describe("predict", () => {
   it("converts 0-1 confidence to percent", () => {
     expect(normalizePrediction({ food_name: "Pizza", confidence: 0.92, calories: 285, portion_grams: 120 })).toEqual({
-      food: "Pizza", grams: 120, calories: 285, confidence: 92, details: [],
+      food: "Pizza", grams: 120, calories: 285, confidence: 92, caloriesPer100g: null, servingSize: null, message: null, details: [],
     });
   });
   it("rejects response without food name", () => {
@@ -36,7 +36,7 @@ describe("predict", () => {
   });
   it.each([429, 503])("shows the backend error and retry guidance for temporary %i responses", async (status) => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ detail: "AI temporarily unavailable" }), { status })));
-    await expect(predictFood(new File(["image"], "food.jpg", { type: "image/jpeg" }))).rejects.toThrow("AI temporarily unavailable Please wait a moment and try again.");
+    await expect(predictFood(new File(["image"], "food.jpg", { type: "image/jpeg" }))).rejects.toThrow("The AI service is temporarily busy. Please try again in a moment. (AI temporarily unavailable)");
   });
   it("waits 180 seconds before timing out", async () => {
     vi.useFakeTimers();
@@ -47,11 +47,23 @@ describe("predict", () => {
       signal.addEventListener("abort", () => reject(signal.reason), { once: true });
     })));
     const prediction = predictFood(new File(["image"], "food.jpg", { type: "image/jpeg" }));
-    const rejection = expect(prediction).rejects.toThrow("Analysis timed out after 180 seconds");
+    const rejection = expect(prediction).rejects.toThrow("The AI service is taking longer than expected. Please try again.");
     await vi.advanceTimersByTimeAsync(179_999);
     expect(requestSignals[0]?.aborted).toBe(false);
     await vi.advanceTimersByTimeAsync(1);
     await rejection;
+  });
+  it("reads the real backend response fields", () => {
+    expect(normalizePrediction({ success: true, food_name: "Pizza Margherita", estimated_grams: 400, calories: 980, calories_per_100g: 245, confidence: 95, serving_size: "400 g", message: "Food analysis completed successfully." })).toEqual({
+      food: "Pizza Margherita", grams: 400, calories: 980, confidence: 95, caloriesPer100g: 245, servingSize: "400 g", message: "Food analysis completed successfully.", details: [],
+    });
+  });
+  it("shows the backend message when success is false", () => {
+    expect(() => normalizePrediction({ success: false, message: "No food detected in the image." })).toThrow("No food detected in the image.");
+  });
+  it("shows a connection message when the server can't be reached", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
+    await expect(predictFood(new File(["image"], "food.jpg", { type: "image/jpeg" }))).rejects.toThrow("Unable to connect to the food analysis server. Please try again shortly.");
   });
   it("rejects invalid uploads before contacting the backend", async () => {
     const fetcher = vi.fn(); vi.stubGlobal("fetch", fetcher);
