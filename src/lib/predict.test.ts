@@ -40,15 +40,16 @@ describe("predict", () => {
   });
   it("waits 180 seconds before timing out", async () => {
     vi.useFakeTimers();
-    let requestSignal: AbortSignal | null = null;
+    const requestSignals: AbortSignal[] = [];
     vi.stubGlobal("fetch", vi.fn((_url: string, init: RequestInit) => new Promise((_resolve, reject) => {
-      requestSignal = init.signal as AbortSignal;
-      requestSignal.addEventListener("abort", () => reject(requestSignal.reason), { once: true });
+      const signal = init.signal as AbortSignal;
+      requestSignals.push(signal);
+      signal.addEventListener("abort", () => reject(signal.reason), { once: true });
     })));
     const prediction = predictFood(new File(["image"], "food.jpg", { type: "image/jpeg" }));
     const rejection = expect(prediction).rejects.toThrow("Analysis timed out after 180 seconds");
     await vi.advanceTimersByTimeAsync(179_999);
-    expect(requestSignal?.aborted).toBe(false);
+    expect(requestSignals[0]?.aborted).toBe(false);
     await vi.advanceTimersByTimeAsync(1);
     await rejection;
   });
