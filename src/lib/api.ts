@@ -64,7 +64,7 @@ export async function predictFood(file: File, signal?: AbortSignal): Promise<Pre
   const abort = () => controller.abort();
   if (signal?.aborted) controller.abort();
   signal?.addEventListener("abort", abort, { once: true });
-  const timeout = setTimeout(() => controller.abort(new Error("Analysis timed out. The food service may be waking up; please try again.")), 120_000);
+  const timeout = setTimeout(() => controller.abort(new Error("Analysis timed out after 180 seconds. The food service may still be processing; please try again.")), 180_000);
   try {
     res = await fetch(`${getApiUrl()}/predict`, { method: "POST", body: form, signal: controller.signal });
   } catch (e) {
@@ -85,6 +85,8 @@ export async function predictFood(file: File, signal?: AbortSignal): Promise<Pre
     const detail = typeof body["detail"] === "string" ? body["detail"] : null;
     if (res.status === 400 || res.status === 415 || res.status === 422)
       throw new Error(detail ?? "That image couldn't be processed. Try a clearer photo of food.");
+    if (res.status === 429 || res.status === 503)
+      throw new Error(`${detail ?? `The AI service is temporarily unavailable (error ${res.status}).`} Please wait a moment and try again.`);
     throw new Error(detail ?? `Analysis failed (error ${res.status}). Please try again.`);
   }
   if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("The analysis server returned an unexpected response. Please try again.");
